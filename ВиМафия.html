@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="WeMafia">
+    
+    <title>WeMafia</title>
+    <style>
+        :root {
+            --bg-dark: #000000;
+            --bg-card: #1c1c1e;
+            --bg-input: #2c2c2e;
+            --text-main: #ffffff;
+            --text-muted: #8e8e93;
+            --accent-red: #ff3b30;
+            --accent-blue: #0a84ff;
+            --accent-green: #30d158;
+            --accent-purple: #bf5af2;
+            --accent-yellow: #ffd60a;
+            --border: #38383a;
+            --safe-top: env(safe-area-inset-top, 20px);
+            --safe-bottom: env(safe-area-inset-bottom, 20px);
+        }
+
+        * { box-sizing: border-box; }
+
+        html, body {
+            margin: 0; padding: 0;
+            height: 100%; width: 100%;
+            overflow: hidden;
+            background-color: var(--bg-dark);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Helvetica, Arial, sans-serif;
+            color: var(--text-main);
+            position: fixed; top: 0; left: 0;
+        }
+
+        body {
+            display: flex; flex-direction: column;
+            padding-top: var(--safe-top);
+            padding-bottom: var(--safe-bottom);
+        }
+
+        .view-container {
+            flex: 1; display: flex; flex-direction: column;
+            height: 100%; width: 100%; overflow: hidden; position: relative;
+        }
+
+        .header, .footer, nav {
+            flex-shrink: 0; z-index: 10; background-color: var(--bg-dark);
+        }
+
+        .scroll-content { 
+            flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; 
+            padding: 0 16px 80px 16px; min-height: 0;
+        }
+
+        .hidden { display: none !important; }
+        .flex { display: flex; }
+        .items-center { align-items: center; }
+        .justify-between { justify-content: space-between; }
+        .w-full { width: 100%; }
+        
+        button { background: none; border: none; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        button:active { opacity: 0.6; }
+
+        .btn {
+            padding: 14px; border-radius: 12px; font-weight: 600; font-size: 17px;
+            text-align: center; color: white; transition: opacity 0.2s;
+        }
+        .btn-primary { background-color: var(--accent-blue); }
+        .btn-danger { background-color: var(--accent-red); }
+        .btn-ios { background-color: var(--bg-input); color: var(--text-main); }
+        .btn-green { background-color: var(--accent-green); color: #000; }
+
+        .card { background-color: var(--bg-card); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+        
+        /* Особый стиль для селектов */
+        select {
+            appearance: none; -webkit-appearance: none;
+            background-color: transparent; border: none;
+            color: var(--accent-blue); font-weight: 600; font-size: 16px;
+            text-align-last: right; width: 100%;
+        }
+        input { 
+            background: transparent; border: none; color: white; font-size: 17px; width: 100%; outline: none;
+        }
+        
+        .action-card { border-left: 4px solid; }
+        .result-box { margin-top: 8px; padding: 8px; background: rgba(255,255,255,0.1); border-radius: 6px; font-size: 14px; display: none; }
+
+        nav {
+            background: rgba(28, 28, 30, 0.95);
+            backdrop-filter: blur(20px);
+            border-top: 0.5px solid var(--border);
+            display: flex; justify-content: space-around;
+            padding: 10px 0 0 0; height: 60px; flex-shrink: 0;
+        }
+        .nav-item { display: flex; flex-direction: column; align-items: center; font-size: 10px; color: var(--text-muted); width: 100%; }
+        .nav-item.active { color: var(--accent-blue); }
+        .nav-icon { font-size: 24px; margin-bottom: 4px; }
+
+        #modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); z-index: 100;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .modal {
+            background: #2c2c2e; width: 85%; max-width: 320px;
+            border-radius: 14px; overflow: hidden; text-align: center;
+        }
+        .modal-header { padding: 16px; font-weight: bold; font-size: 18px; border-bottom: 0.5px solid #3a3a3c; }
+        .modal-body { padding: 20px; font-size: 15px; line-height: 1.5; color: #fff; }
+        .modal-footer { display: flex; border-top: 0.5px solid #3a3a3c; }
+        .modal-btn { flex: 1; padding: 16px; color: var(--accent-blue); font-weight: 600; font-size: 17px; }
+
+        #error-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 9999; padding: 40px 20px;
+            color: var(--accent-red); overflow: auto; display: none;
+        }
+    </style>
+    <script>
+        window.onerror = function(msg, url, line) {
+            var screen = document.getElementById('error-screen');
+            if(screen) {
+                screen.style.display = 'block';
+                screen.innerHTML = '<h2>Ошибка</h2><p>' + msg + '</p><small>Строка: ' + line + '</small><br><br><button class="btn btn-ios" onclick="location.reload()">Перезагрузить</button>';
+            }
+        };
+    </script>
+</head>
+<body>
+
+    <div id="error-screen"></div>
+
+    <!-- 1. НАСТРОЙКА -->
+    <div id="view-setup" class="view-container">
+        <div class="header" style="padding: 16px;">
+            <h1 style="text-align: center; font-weight: 800; font-size: 28px; margin: 10px 0;">
+                <span style="color:var(--accent-red)">We</span>Mafia
+            </h1>
+        </div>
+
+        <div class="header" style="padding: 0 16px 16px 16px;">
+            <div class="card" style="margin: 0; display:flex; align-items:center; justify-content:space-between;">
+                <span style="font-size: 17px; font-weight: 600;">Игроков:</span>
+                <div class="flex items-center" style="gap: 10px;">
+                    <button class="btn btn-ios" style="padding: 8px 16px;" onclick="changeCount(-1)">−</button>
+                    <span id="count-display" style="font-size: 20px; font-weight: 700; width: 30px; text-align:center;">10</span>
+                    <button class="btn btn-ios" style="padding: 8px 16px;" onclick="changeCount(1)">+</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="setup-list" class="scroll-content"></div>
+
+        <div class="footer" style="padding: 16px;">
+            <button class="btn btn-danger w-full" onclick="startGame()">Начать игру</button>
+        </div>
+    </div>
+
+    <!-- 2. ИГРА -->
+    <div id="view-game" class="view-container hidden">
+        <div class="header" style="padding: 16px; border-bottom: 0.5px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+            <div class="flex items-center" style="gap:10px;">
+                <span id="phase-icon" style="font-size:24px;">☀️</span>
+                <div>
+                    <div id="phase-title" style="font-weight:700; font-size:17px;">День 1</div>
+                    <div id="alive-count" style="font-size:12px; color:var(--text-muted);">Живых: 10</div>
+                </div>
+            </div>
+            <button id="phase-btn" class="btn btn-primary" style="padding: 6px 12px; font-size:15px;" onclick="nextPhase()">Ночь</button>
+        </div>
+
+        <div id="game-content" class="scroll-content" style="padding-top:10px;"></div>
+
+        <nav>
+            <button id="nav-players" class="nav-item active" onclick="switchTab('players')">
+                <span class="nav-icon">👥</span><span>Игроки</span>
+            </button>
+            <button id="nav-night" class="nav-item hidden" onclick="switchTab('night')">
+                <span class="nav-icon">🌙</span><span>Действия</span>
+            </button>
+            <button id="nav-logs" class="nav-item" onclick="switchTab('logs')">
+                <span class="nav-icon">📜</span><span>Журнал</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- МОДАЛКА -->
+    <div id="modal-overlay" class="hidden">
+        <div class="modal">
+            <div class="modal-header">Итоги ночи</div>
+            <div class="modal-body" id="modal-text"></div>
+            <div class="modal-footer">
+                <button class="modal-btn" onclick="closeModal()">ОК</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // === ДАННЫЕ ===
+        var state = { 
+            players: [], count: 10, phase: 'SETUP', day: 1, tab: 'players', 
+            logs: [], nightActions: {} 
+        };
+        
+        var ROLES = [
+            {id: 'civilian', name: 'Мирный', color: '#999'}, 
+            {id: 'mafia', name: 'Мафия', color: 'var(--accent-red)'}, 
+            {id: 'don', name: 'Дон', color: '#8b0000'},
+            {id: 'sheriff', name: 'Шериф', color: 'var(--accent-blue)'}, 
+            {id: 'doctor', name: 'Доктор', color: 'var(--accent-green)'}, 
+            {id: 'maniac', name: 'Маньяк', color: 'var(--accent-purple)'},
+            {id: 'whore', name: 'Любовница', color: 'var(--accent-yellow)'}
+        ];
+
+        // === ИНИЦИАЛИЗАЦИЯ ===
+        function init() {
+            updatePlayersArray(10);
+            renderSetupList();
+        }
+
+        // --- ЛОГИКА ИГРОКОВ ---
+        function updatePlayersArray(n) {
+            var old = state.players;
+            state.players = [];
+            for(var i=0; i<n; i++) {
+                if(old[i]) state.players.push(old[i]);
+                else state.players.push({ id: i+1, name: 'Игрок ' + (i+1), role: 'civilian', isAlive: true, fouls: 0 });
+            }
+            state.count = n;
+        }
+
+        function changeCount(delta) {
+            var n = state.count + delta;
+            if(n < 4) n = 4; if(n > 30) n = 30;
+            state.count = n;
+            document.getElementById('count-display').innerText = n;
+            updatePlayersArray(n);
+            renderSetupList();
+        }
+
+        function renderSetupList() {
+            var container = document.getElementById('setup-list');
+            container.innerHTML = '';
+            
+            for(var i=0; i<state.players.length; i++) {
+                (function(idx) {
+                    var p = state.players[idx];
+                    var row = document.createElement('div');
+                    row.className = 'card';
+                    row.style.display = 'flex'; row.style.alignItems = 'center'; row.style.gap = '10px'; row.style.padding = '8px 12px';
+                    
+                    var opts = '';
+                    for(var r=0; r<ROLES.length; r++) {
+                        var role = ROLES[r];
+                        var sel = (p.role === role.id) ? 'selected' : '';
+                        opts += '<option value="'+role.id+'" '+sel+'>'+role.name+'</option>';
+                    }
+
+                    row.innerHTML = '<div style="color:gray; font-size:14px; width:20px;">'+p.id+'</div>' +
+                        '<input type="text" value="'+p.name+'" style="flex:1;">' +
+                        '<div style="width:120px;"><select onchange="updateRole('+idx+', this.value)">' + opts + '</select></div>';
+                    
+                    var input = row.querySelector('input');
+                    input.onchange = function(e) { state.players[idx].name = e.target.value; };
+                    
+                    container.appendChild(row);
+                })(i);
+            }
+        }
+
+        function updateRole(idx, val) {
+            state.players[idx].role = val;
+        }
+
+        function startGame() {
+            var hasMafia = false;
+            for(var i=0; i<state.players.length; i++) {
+                if(state.players[i].role === 'mafia' || state.players[i].role === 'don') hasMafia = true;
+            }
+            
+            if(!hasMafia) { alert('Ошибка: Добавьте роль Мафии!'); return; }
+            
+            state.phase = 'DAY';
+            document.getElementById('view-setup').classList.add('hidden');
+            document.getElementById('view-game').classList.remove('hidden');
+            addLog('Игра началась. Игроков: ' + state.count);
+            renderGameHeader();
+            renderGameContent();
+        }
+
+        // === ИГРОВАЯ ЛОГИКА ===
+        function nextPhase() {
+            if(state.phase === 'DAY') {
+                state.phase = 'NIGHT';
+                state.nightActions = {};
+                addLog('Наступила Ночь ' + state.day);
+                switchTab('night');
+            } else {
+                processNightResults();
+                state.phase = 'DAY';
+                state.day++;
+                addLog('Наступил День ' + state.day);
+                switchTab('players');
+            }
+            renderGameHeader();
+            renderGameContent();
+            updateNav();
+        }
+
+        function processNightResults() {
+            var actions = state.nightActions;
+            var saved = [];
+            var report = [];
+            var deathDetails = []; // { player: p, killers: [] }
+
+            // 1. Сбор заявок на убийство
+            var potentialKills = []; // { id: targetId, killer: 'Мафия' | 'Маньяк' }
+            
+            if(actions['mafia']) potentialKills.push({id: actions['mafia'], source: 'Мафия'});
+            if(actions['maniac']) potentialKills.push({id: actions['maniac'], source: 'Маньяк'});
+
+            // 2. Обработка лечения
+            // Если доктор лечил себя (и это не первый раз), это можно добавить в будущем. 
+            // Сейчас просто смотрим кого лечил.
+            var healedId = actions['doctor'];
+
+            // 3. Анализ жертв
+            for(var i=0; i<potentialKills.length; i++) {
+                var pk = potentialKills[i];
+                var target = findPlayerById(pk.id);
+                
+                if(target) {
+                    if(healedId == pk.id) {
+                        saved.push(target.name);
+                    } else {
+                        // Игрок убит. Добавляем в список жертв или обновляем существующую запись
+                        var existing = null;
+                        for(var d=0; d<deathDetails.length; d++) {
+                            if(deathDetails[d].player.id === target.id) existing = deathDetails[d];
+                        }
+
+                        if(existing) {
+                            existing.killers.push(pk.source);
+                        } else {
+                            deathDetails.push({ player: target, killers: [pk.source] });
+                        }
+                    }
+                }
+            }
+
+            // 4. Применение смерти
+            for(var k=0; k<deathDetails.length; k++) {
+                var dd = deathDetails[k];
+                dd.player.isAlive = false;
+                var sources = dd.killers.join(' и ');
+                addLog('💀 ' + dd.player.name + ' убит (' + sources + ')');
+                report.push('💀 <b>' + dd.player.name + '</b> убит (' + sources + ').');
+            }
+
+            // 5. Отчет о спасении
+            // Убираем дубли (если лечили того, в кого стреляли дважды)
+            var uniqueSaved = [];
+            for(var s=0; s<saved.length; s++) {
+                if(uniqueSaved.indexOf(saved[s]) === -1) uniqueSaved.push(saved[s]);
+            }
+            
+            if(uniqueSaved.length > 0) {
+                addLog('💊 Доктор спас: ' + uniqueSaved.join(', '));
+                report.push('💊 <b>' + uniqueSaved.join(', ') + '</b> спасен(ы).');
+            }
+
+            if(deathDetails.length === 0 && uniqueSaved.length === 0) {
+                addLog('🌙 Ночь прошла без жертв.');
+                report.push('🌙 Жертв нет.');
+            }
+
+            document.getElementById('modal-text').innerHTML = report.join('<br>');
+            document.getElementById('modal-overlay').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-overlay').classList.add('hidden');
+        }
+
+        // === UI ФУНКЦИИ ===
+        function switchTab(t) {
+            state.tab = t;
+            renderGameContent();
+            updateNav();
+        }
+
+        function updateNav() {
+            var items = document.querySelectorAll('.nav-item');
+            for(var i=0; i<items.length; i++) items[i].classList.remove('active');
+            
+            var target = document.getElementById('nav-'+state.tab);
+            if(target) target.classList.add('active');
+            
+            var nightBtn = document.getElementById('nav-night');
+            if(state.phase === 'NIGHT') nightBtn.classList.remove('hidden');
+            else nightBtn.classList.add('hidden');
+        }
+
+        function renderGameHeader() {
+            var isDay = state.phase === 'DAY';
+            document.getElementById('phase-icon').innerText = isDay ? '☀️' : '🌙';
+            document.getElementById('phase-title').innerText = (isDay ? 'День ' : 'Ночь ') + state.day;
+            
+            var alive = 0;
+            var civTeam = 0;
+            var mafTeam = 0;
+            
+            for(var i=0; i<state.players.length; i++) {
+                var p = state.players[i];
+                if(p.isAlive) {
+                    alive++;
+                    if(p.role === 'mafia' || p.role === 'don') {
+                        mafTeam++;
+                    } else if (p.role !== 'maniac') {
+                        // Считаем всех остальных (кроме маньяка) условно мирными
+                        civTeam++;
+                    }
+                }
+            }
+            
+            var ratioText = ' (Мир: ' + civTeam + ' | Маф: ' + mafTeam + ')';
+            document.getElementById('alive-count').innerText = 'Живых: ' + alive + ratioText;
+            
+            var btn = document.getElementById('phase-btn');
+            btn.innerText = isDay ? 'Ночь' : 'Утро';
+            btn.className = isDay ? 'btn btn-primary' : 'btn btn-green';
+            if(!isDay) btn.style.color = 'black';
+        }
+
+        function renderGameContent() {
+            var container = document.getElementById('game-content');
+            container.innerHTML = '';
+
+            if(state.tab === 'players') {
+                renderPlayersTab(container);
+            } else if(state.tab === 'night') {
+                renderNightTab(container);
+            } else {
+                renderLogsTab(container);
+            }
+        }
+
+        function renderPlayersTab(container) {
+            for(var i=0; i<state.players.length; i++) {
+                (function(p) {
+                    var card = document.createElement('div');
+                    card.className = 'card';
+                    if(!p.isAlive) { card.style.opacity = '0.4'; card.style.background = '#000'; }
+                    
+                    var rName = getRoleName(p.role);
+                    var rColor = getRoleColor(p.role);
+
+                    var foulBtn = '<button style="flex:1; background:#333; color:white; padding:6px; border-radius:6px; font-size:12px;" onclick="addFoul('+p.id+')">Фол ('+p.fouls+')</button>';
+                    var killBtn = '<button style="flex:1; background:var(--accent-red); color:white; padding:6px; border-radius:6px; font-size:12px;" onclick="killPlayer('+p.id+')">Убить</button>';
+                    
+                    var controls = p.isAlive ? 
+                        '<div style="margin-top:10px; padding-top:10px; border-top:1px solid #333; display:flex; gap:10px;">' + foulBtn + killBtn + '</div>' : 
+                        '<div style="color:var(--accent-red); font-size:12px; margin-top:4px;">Мёртв</div>';
+
+                    card.innerHTML = 
+                        '<div class="flex justify-between">' +
+                            '<div style="font-weight:700;">' + p.name + ' <span style="font-weight:400; color:gray; font-size:12px;">#'+p.id+'</span></div>' +
+                            '<div style="font-size:12px; font-weight:bold; color:'+rColor+'; text-transform:uppercase;">'+rName+'</div>' +
+                        '</div>' + controls;
+                    container.appendChild(card);
+                })(state.players[i]);
+            }
+        }
+
+        function renderNightTab(container) {
+            if(state.phase !== 'NIGHT') {
+                container.innerHTML = '<div style="text-align:center; margin-top:20px; color:gray;">Действия доступны только ночью</div>';
+                return;
+            }
+
+            var alive = [];
+            for(var i=0; i<state.players.length; i++) {
+                if(state.players[i].isAlive) alive.push(state.players[i]);
+            }
+
+            // Вспомогательная функция для генерации карточки
+            function createActionCard(roleKey, title, color, checkLogic) {
+                // Проверяем, жив ли актор
+                var actor = null;
+                for(var i=0; i<state.players.length; i++) {
+                    var p = state.players[i];
+                    if(!p.isAlive) continue;
+                    if(p.role === roleKey) actor = p;
+                    if(roleKey === 'mafia' && p.role === 'don') actor = p; // Дон тоже стреляет за мафию
+                }
+                
+                // Если актора нет, карточку не показываем (кроме Мафии, если есть живые члены)
+                if(!actor) {
+                    if(roleKey === 'mafia') {
+                        // Для мафии проверяем есть ли хоть кто-то живой из клана
+                        var mafiaAlive = false;
+                        for(var m=0; m<state.players.length; m++) {
+                            if(state.players[m].isAlive && (state.players[m].role==='mafia' || state.players[m].role==='don')) mafiaAlive = true;
+                        }
+                        if(!mafiaAlive) return;
+                    } else {
+                        return;
+                    }
+                }
+
+                var card = document.createElement('div');
+                card.className = 'card action-card';
+                card.style.borderColor = color;
+                
+                var savedVal = state.nightActions[roleKey] || "";
+                
+                var opts = '<option value="">-- Не выбрано --</option>';
+                for(var j=0; j<alive.length; j++) {
+                    var t = alive[j];
+                    var sel = (savedVal == t.id) ? 'selected' : '';
+                    var tRole = getRoleName(t.role);
+                    
+                    // Блокировка самолечения доктора (если нужно)
+                    // Для простоты пока оставляем всех доступными
+                    opts += '<option value="'+t.id+'" '+sel+'>'+t.id+'. '+t.name+' ('+tRole+')</option>';
+                }
+
+                var selectHTML = '<select style="background:rgba(255,255,255,0.1); padding:8px; border-radius:6px; color:#fff; text-align:left;" onchange="setNightAction(\''+roleKey+'\', this.value, '+(checkLogic?'true':'false')+')">' + opts + '</select>';
+                
+                var resultHTML = '';
+                if(checkLogic) {
+                    var display = 'none';
+                    var text = '';
+                    if(savedVal) {
+                        var target = findPlayerById(savedVal);
+                        if(target) {
+                            display = 'block';
+                            if(roleKey === 'sheriff') {
+                                var isBad = (target.role === 'mafia' || target.role === 'don');
+                                text = isBad ? '<span style="color:red">МАФИЯ</span>' : '<span style="color:#0f0">МИРНЫЙ</span>';
+                            } else if (roleKey === 'don') {
+                                var isSheriff = (target.role === 'sheriff');
+                                text = isSheriff ? '<span style="color:cyan">ШЕРИФ</span>' : '<span style="color:gray">НЕ ШЕРИФ</span>';
+                            }
+                        }
+                    }
+                    resultHTML = '<div class="result-box" style="display:'+display+'">Результат: '+text+'</div>';
+                }
+
+                card.innerHTML = '<div style="font-weight:bold; color:'+color+'; margin-bottom:8px;">'+title+'</div>' + selectHTML + resultHTML;
+                container.appendChild(card);
+            }
+
+            createActionCard('mafia', '🔪 Выстрел Мафии', 'var(--accent-red)', false);
+            createActionCard('don', '🎩 Проверка Дона', '#8b0000', true);
+            createActionCard('sheriff', '⭐️ Проверка Шерифа', 'var(--accent-blue)', true);
+            createActionCard('doctor', '💊 Лечение Доктора', 'var(--accent-green)', false);
+            createActionCard('maniac', '🪓 Выстрел Маньяка', 'var(--accent-purple)', false);
+            createActionCard('whore', '💋 Любовница', 'var(--accent-yellow)', false);
+        }
+
+        function renderLogsTab(container) {
+            for(var i=0; i<state.logs.length; i++) {
+                var l = state.logs[i];
+                var row = document.createElement('div');
+                row.style.padding = '8px 12px'; row.style.borderBottom = '1px solid #333'; row.style.fontSize = '13px';
+                row.innerHTML = '<span style="color:gray; margin-right:8px;">'+l.time+'</span>' + l.text;
+                container.appendChild(row);
+            }
+        }
+
+        // === HELPERS ===
+        window.setNightAction = function(role, val, isCheck) {
+            state.nightActions[role] = val;
+            if(isCheck) { renderGameContent(); }
+        };
+
+        function getRoleName(id) {
+            for(var i=0; i<ROLES.length; i++) {
+                if(ROLES[i].id === id) return ROLES[i].name;
+            }
+            return id;
+        }
+        
+        function getRoleColor(id) {
+            for(var i=0; i<ROLES.length; i++) {
+                if(ROLES[i].id === id) return ROLES[i].color;
+            }
+            return '#fff';
+        }
+
+        function findPlayerById(id) {
+            for(var i=0; i<state.players.length; i++) {
+                if(state.players[i].id == id) return state.players[i];
+            }
+            return null;
+        }
+
+        window.addFoul = function(id) {
+            var p = findPlayerById(id);
+            if(p) { 
+                p.fouls++; 
+                if(p.fouls >= 4) { addLog(p.name + ' удален (фолы)'); p.isAlive = false; } 
+                renderGameContent(); 
+                renderGameHeader(); // Обновляем счетчик
+            }
+        };
+
+        window.killPlayer = function(id) {
+            var p = findPlayerById(id);
+            if(p && confirm('Убить ' + p.name + '?')) { 
+                p.isAlive = false; 
+                addLog(p.name + ' убит'); 
+                renderGameContent(); 
+                renderGameHeader(); // Обновляем счетчик
+            }
+        };
+
+        function addLog(msg) {
+            var time = new Date().toLocaleTimeString().slice(0,5);
+            state.logs.unshift({time: time, text: msg});
+        }
+
+        // Запуск
+        init();
+    </script>
+</body>
+</html>
